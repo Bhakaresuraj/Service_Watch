@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth.jsx'
-
+import ThemeToggle from '../components/ThemeToggle.jsx'
 export default function Login() {
   const { user, login } = useAuth()
   const navigate = useNavigate()
@@ -29,6 +29,7 @@ export default function Login() {
 
   return (
     <div className="auth-page">
+      <div className="auth-theme"><ThemeToggle /></div>
       <form className="card auth-card" onSubmit={handleSubmit}>
         <Link to="/" className="brand">ServiceWatch</Link>
         <h2>Welcome back</h2>

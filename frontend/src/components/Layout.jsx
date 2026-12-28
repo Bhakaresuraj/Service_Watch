@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth.jsx'
-
+import ThemeToggle from './ThemeToggle.jsx'
 const links = [
   { to: '/dashboard', label: 'Dashboard', icon: '📊' },
   { to: '/services', label: 'All Services', icon: '🔗' },
@@ -44,6 +44,7 @@ export default function Layout() {
 
       <div className="main">
         <header className="topbar">
+          <ThemeToggle />
           <div className="user">
             <div className="avatar">{user.name.charAt(0).toUpperCase()}</div>
             <div>

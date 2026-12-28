@@ -1,6 +1,6 @@
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../auth.jsx'
-
+import ThemeToggle from '../components/ThemeToggle.jsx'
 const features = [
   ['⏱️', 'Automatic checks', 'Websites and APIs are checked on a schedule you choose.'],
   ['⚡', 'Response time', 'See how fast every service answers, with a history chart.'],
@@ -15,7 +15,8 @@ export default function Home() {
   if (user) return <Navigate to="/dashboard" replace />
 
   return (
-    <div className="landing">
+    <div className="landing-actions">
+      <ThemeToggle />
       <header className="landing-nav">
         <span className="brand">ServiceWatch</span>
         <div>
