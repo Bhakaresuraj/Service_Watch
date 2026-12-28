@@ -17,6 +17,10 @@ type Config struct {
 	DatabaseURL string
 	FrontendURL string // used for CORS and for links inside emails
 
+	// ML microservice
+	MLEnabled    bool
+	MLServiceURL string
+
 	// Authentication
 	JWTSecret      string
 	JWTExpiryHours int
@@ -60,6 +64,8 @@ func Load() (*Config, error) {
 		SMTPUsername:      os.Getenv("SMTP_USERNAME"),
 		SMTPPassword:      os.Getenv("SMTP_PASSWORD"),
 		SMTPFrom:          getEnv("SMTP_FROM", "ServiceWatch <no-reply@servicewatch.local>"),
+		MLEnabled:    getEnv("ML_ENABLED", "true") == "true",
+		MLServiceURL: strings.TrimRight(getEnv("ML_SERVICE_URL", "http://localhost:8000"), "/"),
 	}
 
 	if cfg.DatabaseURL == "" {

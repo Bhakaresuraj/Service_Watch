@@ -178,6 +178,11 @@ tr:last-child td { border-bottom: none; }
 .feature-icon { font-size: 1.8rem; margin-bottom: 8px; }
 .landing-footer { text-align: center; color: var(--muted); padding: 60px 0 30px; font-size: 0.9rem; }
 
+
+.stat.warn { border-color: #92400e; }
+.badge-warn { background: #33280a; color: var(--warn); }
+.dot-anomaly { fill: var(--warn); stroke: #fff; stroke-width: 1.5; }
+
 /* ---------- Small screens ---------- */
 @media (max-width: 860px) {
   .app { flex-direction: column; }

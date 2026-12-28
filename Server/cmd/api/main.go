@@ -14,6 +14,7 @@ import (
 	"github.com/Bhakaresuraj/Service_Watch/Server/internal/config"
 	"github.com/Bhakaresuraj/Service_Watch/Server/internal/database"
 	"github.com/Bhakaresuraj/Service_Watch/Server/internal/handlers"
+	"github.com/Bhakaresuraj/Service_Watch/Server/internal/mlclient"
 	"github.com/Bhakaresuraj/Service_Watch/Server/internal/repositories"
 	"github.com/Bhakaresuraj/Service_Watch/Server/internal/routes"
 	"github.com/Bhakaresuraj/Service_Watch/Server/internal/services"
@@ -40,7 +41,8 @@ func main() {
 	serviceRepo := repositories.NewServiceRepository(db)
 	healthRepo := repositories.NewHealthCheckRepository(db)
 	incidentRepo := repositories.NewIncidentRepository(db)
-	notificationRepo := repositories.NewNotificationRepository(db	)
+	notificationRepo := repositories.NewNotificationRepository(db)
+	mlRepo := repositories.NewMLPredictionRepository(db)
 
 	// 4. Services (business logic)
 	authService := services.NewAuthService(
@@ -50,6 +52,8 @@ func main() {
 	serviceManager := services.NewServiceManager(serviceRepo, healthRepo, incidentRepo, cfg.AllowPrivateTargets)
 	dashboardService := services.NewDashboardService(serviceRepo, healthRepo, incidentRepo, notificationRepo)
 	settingsService := services.NewSettingsService(settingsRepo)
+	mlClient := mlclient.New(cfg.MLServiceURL, cfg.MLEnabled)
+	mlService := services.NewMLService(serviceRepo, healthRepo, mlRepo, mlClient)
 
 	// 5. Handlers (HTTP) and routes (URLs)
 	router := routes.New(routes.Handlers{
@@ -58,6 +62,7 @@ func main() {
 		Service:   handlers.NewServiceHandler(serviceManager),
 		Dashboard: handlers.NewDashboardHandler(dashboardService),
 		Settings:  handlers.NewSettingsHandler(settingsService),
+		ML:        handlers.NewMLHandler(mlService),
 	}, cfg.JWTSecret, cfg.FrontendURL)
 
 	// 6. Start the HTTP server

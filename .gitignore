@@ -77,3 +77,9 @@ coverage/
 
 # ---- Go build output ----
 Server/bin/
+
+# Python ML service
+ml-service/.venv/
+ml-service/__pycache__/
+*.pyc
+
