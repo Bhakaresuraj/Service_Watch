@@ -15,10 +15,10 @@ import (
 	"github.com/Bhakaresuraj/Service_Watch/Server/internal/database"
 	"github.com/Bhakaresuraj/Service_Watch/Server/internal/handlers"
 	"github.com/Bhakaresuraj/Service_Watch/Server/internal/mlclient"
+	"github.com/Bhakaresuraj/Service_Watch/Server/internal/notifications"
 	"github.com/Bhakaresuraj/Service_Watch/Server/internal/repositories"
 	"github.com/Bhakaresuraj/Service_Watch/Server/internal/routes"
 	"github.com/Bhakaresuraj/Service_Watch/Server/internal/services"
-	"github.com/Bhakaresuraj/Service_Watch/Server/internal/notifications"
 )
 
 func main() {
@@ -43,8 +43,8 @@ func main() {
 	healthRepo := repositories.NewHealthCheckRepository(db)
 	incidentRepo := repositories.NewIncidentRepository(db)
 	notificationRepo := repositories.NewNotificationRepository(db)
-	reportRepo := repositories.NewReportRepository(db)
 	mlRepo := repositories.NewMLPredictionRepository(db)
+	reportRepo := repositories.NewReportRepository(db)
 
 	// 4. Services (business logic)
 	authService := services.NewAuthService(
@@ -54,23 +54,14 @@ func main() {
 	serviceManager := services.NewServiceManager(serviceRepo, healthRepo, incidentRepo, cfg.AllowPrivateTargets)
 	dashboardService := services.NewDashboardService(serviceRepo, healthRepo, incidentRepo, notificationRepo)
 	settingsService := services.NewSettingsService(settingsRepo)
+
+	mlClient := mlclient.New(cfg.MLServiceURL, cfg.MLEnabled)
+	mlService := services.NewMLService(serviceRepo, healthRepo, mlRepo, mlClient)
+
 	mailer := notifications.NewMailer(
 		cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPUsername, cfg.SMTPPassword, cfg.SMTPFrom,
 	)
 	reportScheduler := notifications.NewReportScheduler(reportRepo, mailer, cfg.ReportPollMinutes, cfg.FrontendURL)
-
-	// 5. Handlers (HTTP) and routes (URLs)
-
-router := routes.New(routes.Handlers{
-    Health:    handlers.NewHealthHandler(db),
-    Auth:      handlers.NewAuthHandler(authService),
-    Service:   handlers.NewServiceHandler(serviceManager),
-    Dashboard: handlers.NewDashboardHandler(dashboardService),
-    Settings:  handlers.NewSettingsHandler(settingsService, reportScheduler),
-}, cfg.JWTSecret, cfg.FrontendURL)
-
-	mlClient := mlclient.New(cfg.MLServiceURL, cfg.MLEnabled)
-	mlService := services.NewMLService(serviceRepo, healthRepo, mlRepo, mlClient)
 
 	// 5. Handlers (HTTP) and routes (URLs)
 	router := routes.New(routes.Handlers{
@@ -78,7 +69,7 @@ router := routes.New(routes.Handlers{
 		Auth:      handlers.NewAuthHandler(authService),
 		Service:   handlers.NewServiceHandler(serviceManager),
 		Dashboard: handlers.NewDashboardHandler(dashboardService),
-		Settings:  handlers.NewSettingsHandler(settingsService),
+		Settings:  handlers.NewSettingsHandler(settingsService, reportScheduler),
 		ML:        handlers.NewMLHandler(mlService),
 	}, cfg.JWTSecret, cfg.FrontendURL)
 
@@ -91,8 +82,6 @@ router := routes.New(routes.Handlers{
 		IdleTimeout:  60 * time.Second,
 	}
 
-
-	// Run the server in a goroutine so main can wait for Ctrl+C.
 	go func() {
 		log.Println("ServiceWatch API starting on port", cfg.Port)
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -100,7 +89,7 @@ router := routes.New(routes.Handlers{
 		}
 	}()
 
-	// 7. Graceful shutdown: finish running requests before exiting.
+	// 7. Graceful shutdown
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 	<-stop
