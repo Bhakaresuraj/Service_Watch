@@ -78,10 +78,7 @@ coverage/
 # ---- Go build output ----
 Server/bin/
 
-<<<<<<< HEAD
-=======
 # Python ML service
->>>>>>> feature/ml-anomaly-detection
 ml-service/.venv/
 ml-service/__pycache__/
 *.pyc
