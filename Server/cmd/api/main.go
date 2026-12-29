@@ -14,6 +14,7 @@ import (
 	"github.com/Bhakaresuraj/Service_Watch/Server/internal/config"
 	"github.com/Bhakaresuraj/Service_Watch/Server/internal/database"
 	"github.com/Bhakaresuraj/Service_Watch/Server/internal/handlers"
+	"github.com/Bhakaresuraj/Service_Watch/Server/internal/mlclient"
 	"github.com/Bhakaresuraj/Service_Watch/Server/internal/repositories"
 	"github.com/Bhakaresuraj/Service_Watch/Server/internal/routes"
 	"github.com/Bhakaresuraj/Service_Watch/Server/internal/services"
@@ -42,7 +43,11 @@ func main() {
 	healthRepo := repositories.NewHealthCheckRepository(db)
 	incidentRepo := repositories.NewIncidentRepository(db)
 	notificationRepo := repositories.NewNotificationRepository(db)
+<<<<<<< HEAD
 	reportRepo := repositories.NewReportRepository(db)
+=======
+	mlRepo := repositories.NewMLPredictionRepository(db)
+>>>>>>> feature/ml-anomaly-detection
 
 	// 4. Services (business logic)
 	authService := services.NewAuthService(
@@ -67,6 +72,18 @@ router := routes.New(routes.Handlers{
     Settings:  handlers.NewSettingsHandler(settingsService, reportScheduler),
 }, cfg.JWTSecret, cfg.FrontendURL)
 
+	mlClient := mlclient.New(cfg.MLServiceURL, cfg.MLEnabled)
+	mlService := services.NewMLService(serviceRepo, healthRepo, mlRepo, mlClient)
+
+	// 5. Handlers (HTTP) and routes (URLs)
+	router := routes.New(routes.Handlers{
+		Health:    handlers.NewHealthHandler(db),
+		Auth:      handlers.NewAuthHandler(authService),
+		Service:   handlers.NewServiceHandler(serviceManager),
+		Dashboard: handlers.NewDashboardHandler(dashboardService),
+		Settings:  handlers.NewSettingsHandler(settingsService),
+		ML:        handlers.NewMLHandler(mlService),
+	}, cfg.JWTSecret, cfg.FrontendURL)
 
 	// 6. Start the HTTP server
 	server := &http.Server{

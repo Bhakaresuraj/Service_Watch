@@ -17,6 +17,11 @@ type Config struct {
 	DatabaseURL string
 	FrontendURL string // used for CORS and for links inside emails
 	ReportPollMinutes int
+
+	// ML microservice
+	MLEnabled    bool
+	MLServiceURL string
+
 	// Authentication
 	JWTSecret      string
 	JWTExpiryHours int
@@ -55,6 +60,7 @@ func Load() (*Config, error) {
         SchedulerSeconds:    getEnvInt("SCHEDULER_SECONDS", 5),
         RetentionDays:       getEnvInt("RETENTION_DAYS", 30),
 
+<<<<<<< HEAD
         NotifyPollSeconds: getEnvInt("NOTIFY_POLL_SECONDS", 10),
         SMTPHost:          os.Getenv("SMTP_HOST"),
         SMTPPort:          getEnv("SMTP_PORT", "587"),
@@ -62,6 +68,17 @@ func Load() (*Config, error) {
         SMTPPassword:      os.Getenv("SMTP_PASSWORD"),
         SMTPFrom:          getEnv("SMTP_FROM", "ServiceWatch <no-reply@servicewatch.local>"),
     }
+=======
+		NotifyPollSeconds: getEnvInt("NOTIFY_POLL_SECONDS", 10),
+		SMTPHost:          os.Getenv("SMTP_HOST"),
+		SMTPPort:          getEnv("SMTP_PORT", "587"),
+		SMTPUsername:      os.Getenv("SMTP_USERNAME"),
+		SMTPPassword:      os.Getenv("SMTP_PASSWORD"),
+		SMTPFrom:          getEnv("SMTP_FROM", "ServiceWatch <no-reply@servicewatch.local>"),
+		MLEnabled:    getEnv("ML_ENABLED", "true") == "true",
+		MLServiceURL: strings.TrimRight(getEnv("ML_SERVICE_URL", "http://localhost:8000"), "/"),
+	}
+>>>>>>> feature/ml-anomaly-detection
 
     if cfg.DatabaseURL == "" {
         return nil, fmt.Errorf("DATABASE_URL is not configured")

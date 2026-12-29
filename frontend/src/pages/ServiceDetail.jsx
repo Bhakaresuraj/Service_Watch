@@ -1,14 +1,16 @@
-import { useCallback } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import ResponseChart from '../components/ResponseChart.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
 import usePolling from '../components/usePolling.js'
 import { api } from '../api'
 import { formatDateTime, formatDuration, formatMs, timeAgo } from '../utils'
+import { useCallback, useState } from 'react'
+import MLInsightsPanel from '../components/MLInsightsPanel.jsx'
 
 export default function ServiceDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
+    const [anomalyIds, setAnomalyIds] = useState(new Set())
 
   const loader = useCallback(async () => {
     const [service, checks, incidents] = await Promise.all([
@@ -80,8 +82,9 @@ export default function ServiceDetail() {
 
       <div className="card">
         <h2>Response time</h2>
-        <ResponseChart checks={checks} />
+        <ResponseChart checks={checks} anomalyIds={anomalyIds} />
       </div>
+      <MLInsightsPanel serviceId={id} onAnomalies={setAnomalyIds} />
 
       <div className="two-col">
         <div className="card">

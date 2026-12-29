@@ -14,6 +14,7 @@ type Handlers struct {
 	Service   *handlers.ServiceHandler
 	Dashboard *handlers.DashboardHandler
 	Settings  *handlers.SettingsHandler
+	ML *handlers.MLHandler
 }
 
 // New builds the router: URL pattern -> handler function.
@@ -44,7 +45,13 @@ func New(h Handlers, jwtSecret, frontendURL string) http.Handler {
 
 	protected.HandleFunc("GET /api/settings", h.Settings.Get)
 	protected.HandleFunc("PUT /api/settings", h.Settings.Update)
+<<<<<<< HEAD
 	protected.HandleFunc("POST /api/settings/send-test-report", h.Settings.SendTestReport)
+=======
+	protected.HandleFunc("GET /api/ml/health", h.ML.Health)
+	protected.HandleFunc("GET /api/services/{id}/ml-insights", h.ML.Insights)
+	protected.HandleFunc("GET /api/services/{id}/ml-history", h.ML.History)
+>>>>>>> feature/ml-anomaly-detection
 
 	// Anything under /api/ that is not public goes through the Auth middleware.
 	mux.Handle("/api/", middleware.Auth(jwtSecret)(protected))

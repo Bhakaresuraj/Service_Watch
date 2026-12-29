@@ -1,6 +1,6 @@
 // A simple line chart drawn with plain SVG (no chart library needed).
 // `checks` is a list of health checks, newest first (as the API returns).
-export default function ResponseChart({ checks }) {
+export default function ResponseChart({ checks, anomalyIds = new Set()}) {
   // Oldest -> newest, only checks that have a response time.
   const points = [...checks].reverse().filter((c) => c.response_time_ms !== null)
 
@@ -33,11 +33,17 @@ export default function ResponseChart({ checks }) {
 
       <polyline points={line} className="chart-line" />
 
-      {coords.map(([x, y, p]) => (
-        <circle key={p.id} cx={x} cy={y} r="3.5" className={p.status === 'UP' ? 'dot-up' : 'dot-down'}>
-          <title>{`${new Date(p.checked_at).toLocaleTimeString()} - ${p.status} - ${p.response_time_ms} ms`}</title>
-        </circle>
-      ))}
+      {coords.map(([x, y, p]) => {
+        const isAnomaly = anomalyIds.has(p.id)
+        const cls = isAnomaly ? 'dot-anomaly' : (p.status === 'UP' ? 'dot-up' : 'dot-down')
+        return (
+          <circle key={p.id} cx={x} cy={y} r={isAnomaly ? '5.5' : '3.5'} className={cls}>
+            <title>
+              {`${new Date(p.checked_at).toLocaleTimeString()} - ${p.status} - ${p.response_time_ms} ms${isAnomaly ? ' (ANOMALY)' : ''}`}
+            </title>
+          </circle>
+        )
+      })}
     </svg>
   )
 }
