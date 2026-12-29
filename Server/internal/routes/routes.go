@@ -44,6 +44,7 @@ func New(h Handlers, jwtSecret, frontendURL string) http.Handler {
 
 	protected.HandleFunc("GET /api/settings", h.Settings.Get)
 	protected.HandleFunc("PUT /api/settings", h.Settings.Update)
+	protected.HandleFunc("POST /api/settings/send-test-report", h.Settings.SendTestReport)
 
 	// Anything under /api/ that is not public goes through the Auth middleware.
 	mux.Handle("/api/", middleware.Auth(jwtSecret)(protected))

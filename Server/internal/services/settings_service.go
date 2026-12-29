@@ -34,8 +34,16 @@ func (s *SettingsService) Get(ctx context.Context, userID string) (*models.UserS
 func (s *SettingsService) Update(
 	ctx context.Context,
 	userID string,
-	email, down, recovery bool,
+	email, down, recovery, mlAlerts bool,
+	reportFrequency string,
 ) (*models.UserSettings, error) {
+	if reportFrequency == "" {
+		reportFrequency = "WEEKLY"
+	}
+	if reportFrequency != "OFF" && reportFrequency != "DAILY" && reportFrequency != "WEEKLY" {
+		return nil, invalid("report frequency must be OFF, DAILY, or WEEKLY")
+	}
+
 	settings, err := s.Get(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -44,6 +52,8 @@ func (s *SettingsService) Update(
 	settings.EmailNotificationsEnabled = email
 	settings.DownAlertsEnabled = down
 	settings.RecoveryAlertsEnabled = recovery
+	settings.MLAlertsEnabled = mlAlerts
+	settings.ReportFrequency = reportFrequency
 
 	if err := s.settings.UpdateUserSettings(ctx, settings); err != nil {
 		return nil, err

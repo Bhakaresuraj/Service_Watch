@@ -260,11 +260,27 @@ func (r *NotificationRepository) GetNotificationEmailData(
 ) (*models.NotificationEmailData, error) {
 	query := `
 		SELECT n.id, n.type, u.name, u.email, s.name, s.url,
-		       i.started_at, i.resolved_at, i.description
+		       i.started_at, i.resolved_at, i.description,
+		       hc.http_status_code, hc.response_time_ms, hc.error_message,
+		       ml.risk_level, ml.failure_probability, ml.anomaly_count, ml.latency_trend
 		FROM notifications n
 		JOIN users u     ON u.id = n.user_id
 		JOIN incidents i ON i.id = n.incident_id
 		JOIN services s  ON s.id = i.service_id
+		LEFT JOIN LATERAL (
+			SELECT http_status_code, response_time_ms, error_message
+			FROM health_checks
+			WHERE service_id = s.id
+			ORDER BY checked_at DESC
+			LIMIT 1
+		) hc ON TRUE
+		LEFT JOIN LATERAL (
+			SELECT risk_level, failure_probability, anomaly_count, latency_trend
+			FROM ml_predictions
+			WHERE service_id = s.id
+			ORDER BY created_at DESC
+			LIMIT 1
+		) ml ON TRUE
 		WHERE n.id = $1
 	`
 
@@ -274,12 +290,13 @@ func (r *NotificationRepository) GetNotificationEmailData(
 		&d.NotificationID, &d.Type, &d.UserName, &d.UserEmail,
 		&d.ServiceName, &d.ServiceURL,
 		&d.IncidentStart, &d.IncidentEnd, &d.Description,
+		&d.LastStatusCode, &d.LastResponseMs, &d.LastError,
+		&d.MLRiskLevel, &d.MLFailureProbability, &d.MLAnomalyCount, &d.MLLatencyTrend,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotificationNotFound
 		}
-
 		return nil, fmt.Errorf("failed to get notification email data: %w", err)
 	}
 

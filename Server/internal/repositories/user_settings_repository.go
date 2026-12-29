@@ -31,22 +31,25 @@ func (r *UserSettingsRepository) CreateUserSettings(
 		RETURNING email_notifications_enabled,
 		          down_alerts_enabled,
 		          recovery_alerts_enabled,
+		          ml_alerts_enabled,
+		          report_frequency,
+		          last_report_sent_at,
 		          created_at,
 		          updated_at
 	`
-
 	err := r.DB.QueryRow(ctx, query, settings.UserID).Scan(
 		&settings.EmailNotificationsEnabled,
 		&settings.DownAlertsEnabled,
 		&settings.RecoveryAlertsEnabled,
+		&settings.MLAlertsEnabled,
+		&settings.ReportFrequency,
+		&settings.LastReportSentAt,
 		&settings.CreatedAt,
 		&settings.UpdatedAt,
 	)
-
 	if err != nil {
 		return fmt.Errorf("failed to create user settings: %w", err)
 	}
-
 	return nil
 }
 
@@ -56,35 +59,36 @@ func (r *UserSettingsRepository) GetUserSettingsByUserID(
 	userID string,
 ) (*models.UserSettings, error) {
 	settings := &models.UserSettings{}
-
 	query := `
 		SELECT user_id,
 		       email_notifications_enabled,
 		       down_alerts_enabled,
 		       recovery_alerts_enabled,
+		       ml_alerts_enabled,
+		       report_frequency,
+		       last_report_sent_at,
 		       created_at,
 		       updated_at
 		FROM user_settings
 		WHERE user_id = $1
 	`
-
 	err := r.DB.QueryRow(ctx, query, userID).Scan(
 		&settings.UserID,
 		&settings.EmailNotificationsEnabled,
 		&settings.DownAlertsEnabled,
 		&settings.RecoveryAlertsEnabled,
+		&settings.MLAlertsEnabled,
+		&settings.ReportFrequency,
+		&settings.LastReportSentAt,
 		&settings.CreatedAt,
 		&settings.UpdatedAt,
 	)
-
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrUserSettingsNotFound
 		}
-
 		return nil, fmt.Errorf("failed to get user settings: %w", err)
 	}
-
 	return settings, nil
 }
 
@@ -98,11 +102,12 @@ func (r *UserSettingsRepository) UpdateUserSettings(
 		SET email_notifications_enabled = $2,
 		    down_alerts_enabled = $3,
 		    recovery_alerts_enabled = $4,
+		    ml_alerts_enabled = $5,
+		    report_frequency = $6,
 		    updated_at = NOW()
 		WHERE user_id = $1
 		RETURNING updated_at
 	`
-
 	err := r.DB.QueryRow(
 		ctx,
 		query,
@@ -110,15 +115,14 @@ func (r *UserSettingsRepository) UpdateUserSettings(
 		settings.EmailNotificationsEnabled,
 		settings.DownAlertsEnabled,
 		settings.RecoveryAlertsEnabled,
+		settings.MLAlertsEnabled,
+		settings.ReportFrequency,
 	).Scan(&settings.UpdatedAt)
-
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrUserSettingsNotFound
 		}
-
 		return fmt.Errorf("failed to update user settings: %w", err)
 	}
-
 	return nil
 }

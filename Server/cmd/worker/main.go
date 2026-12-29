@@ -1,80 +1,120 @@
-// Command worker runs the two background engines:
-//
-//	Monitoring Engine   - checks websites and APIs, creates incidents
-//	Notification Engine - sends email alerts
-//
-// It is a separate program from the API, exactly like in the
-// architecture diagram.
+
 package main
 
 import (
-	"context"
-	"log"
-	"os/signal"
-	"sync"
-	"syscall"
-	"github.com/Bhakaresuraj/Service_Watch/Server/internal/config"
-	"github.com/Bhakaresuraj/Service_Watch/Server/internal/database"
-	"github.com/Bhakaresuraj/Service_Watch/Server/internal/monitoring"
-	"github.com/Bhakaresuraj/Service_Watch/Server/internal/notifications"
-	"github.com/Bhakaresuraj/Service_Watch/Server/internal/repositories"
+    "context"
+    "log"
+    "os/signal"
+    "sync"
+    "syscall"
+
+    "github.com/Bhakaresuraj/Service_Watch/Server/internal/config"
+    "github.com/Bhakaresuraj/Service_Watch/Server/internal/database"
+    "github.com/Bhakaresuraj/Service_Watch/Server/internal/monitoring"
+    "github.com/Bhakaresuraj/Service_Watch/Server/internal/notifications"
+    "github.com/Bhakaresuraj/Service_Watch/Server/internal/repositories"
 )
 
 func main() {
-	cfg, err := config.Load()
-	if err != nil {
-		log.Fatal("Configuration error: ", err)
-	}
+    cfg, err := config.Load()
+    if err != nil {
+        log.Fatal("Configuration error: ", err)
+    }
 
-	db, err := database.Connect(cfg.DatabaseURL)
-	if err != nil {
-		log.Fatal("Database connection error: ", err)
-	}
-	defer db.Close()
-	log.Println("PostgreSQL connected successfully")
+    db, err := database.Connect(cfg.DatabaseURL)
+    if err != nil {
+        log.Fatal("Database connection error: ", err)
+    }
+    defer db.Close()
 
-	serviceRepo := repositories.NewServiceRepository(db)
-	healthRepo := repositories.NewHealthCheckRepository(db)
-	incidentRepo := repositories.NewIncidentRepository(db)
-	notificationRepo := repositories.NewNotificationRepository(db)
-	settingsRepo := repositories.NewUserSettingsRepository(db)
+    log.Println("PostgreSQL connected successfully")
 
-	if cfg.AllowPrivateTargets {
-		log.Println("WARNING: ALLOW_PRIVATE_TARGETS=true (use only for local development)")
-	}
+    // Initialize repositories
+    serviceRepo := repositories.NewServiceRepository(db)
+    healthRepo := repositories.NewHealthCheckRepository(db)
+    incidentRepo := repositories.NewIncidentRepository(db)
+    notificationRepo := repositories.NewNotificationRepository(db)
+    settingsRepo := repositories.NewUserSettingsRepository(db)
+    reportRepo := repositories.NewReportRepository(db)
 
-	engine := monitoring.NewEngine(
-		serviceRepo, healthRepo, incidentRepo, notificationRepo, settingsRepo,
-		monitoring.NewChecker(cfg.AllowPrivateTargets),
-		monitoring.EngineConfig{
-			Workers:          cfg.CheckWorkers,
-			SchedulerSeconds: cfg.SchedulerSeconds,
-			RetentionDays:    cfg.RetentionDays,
-		},
-	)
+    if cfg.AllowPrivateTargets {
+        log.Println("WARNING: ALLOW_PRIVATE_TARGETS=true (use only for local development)")
+    }
 
-	mailer := notifications.NewMailer(
-		cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPUsername, cfg.SMTPPassword, cfg.SMTPFrom,
-	)
-	processor := notifications.NewProcessor(notificationRepo, mailer, cfg.NotifyPollSeconds, cfg.FrontendURL)
+    // Initialize monitoring engine
+    engine := monitoring.NewEngine(
+        serviceRepo,
+        healthRepo,
+        incidentRepo,
+        notificationRepo,
+        settingsRepo,
+        monitoring.NewChecker(cfg.AllowPrivateTargets),
+        monitoring.EngineConfig{
+            Workers:          cfg.CheckWorkers,
+            SchedulerSeconds: cfg.SchedulerSeconds,
+            RetentionDays:    cfg.RetentionDays,
+        },
+    )
 
-	// ctx is cancelled when the user presses Ctrl+C.
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
+    // Initialize mailer
+    mailer := notifications.NewMailer(
+        cfg.SMTPHost,
+        cfg.SMTPPort,
+        cfg.SMTPUsername,
+        cfg.SMTPPassword,
+        cfg.SMTPFrom,
+    )
 
-	// Run both engines at the same time (each in its own goroutine).
-	var wg sync.WaitGroup
-	wg.Add(2)
+    // Initialize notification processor
+    processor := notifications.NewProcessor(
+        notificationRepo,
+        mailer,
+        cfg.NotifyPollSeconds,
+        cfg.FrontendURL,
+    )
 
-	go func() {
-		defer wg.Done()
-		engine.Run(ctx)
-	}()
-	go func() {
-		defer wg.Done()
-		processor.Run(ctx)
-	}()
+    // Initialize report scheduler
+    reportScheduler := notifications.NewReportScheduler(
+        reportRepo,
+        mailer,
+        cfg.ReportPollMinutes,
+        cfg.FrontendURL,
+    )
 
-	wg.Wait()
-	log.Println("worker stopped")
+    // Handle graceful shutdown
+    ctx, stop := signal.NotifyContext(
+        context.Background(),
+        syscall.SIGINT,
+        syscall.SIGTERM,
+    )
+    defer stop()
+
+    // Run all three background engines concurrently
+    var wg sync.WaitGroup
+    wg.Add(3)
+
+    // 1. Monitoring Engine
+    go func() {
+        defer wg.Done()
+        engine.Run(ctx)
+    }()
+
+    // 2. Notification Engine
+    go func() {
+        defer wg.Done()
+        processor.Run(ctx)
+    }()
+
+    // 3. Report Scheduler
+    go func() {
+        defer wg.Done()
+        reportScheduler.Run(ctx)
+    }()
+
+    log.Println("Service Watch worker started successfully")
+
+    // Wait until all engines stop
+    wg.Wait()
+
+    log.Println("Worker stopped")
 }

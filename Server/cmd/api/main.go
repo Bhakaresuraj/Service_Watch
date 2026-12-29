@@ -17,6 +17,7 @@ import (
 	"github.com/Bhakaresuraj/Service_Watch/Server/internal/repositories"
 	"github.com/Bhakaresuraj/Service_Watch/Server/internal/routes"
 	"github.com/Bhakaresuraj/Service_Watch/Server/internal/services"
+	"github.com/Bhakaresuraj/Service_Watch/Server/internal/notifications"
 )
 
 func main() {
@@ -40,7 +41,8 @@ func main() {
 	serviceRepo := repositories.NewServiceRepository(db)
 	healthRepo := repositories.NewHealthCheckRepository(db)
 	incidentRepo := repositories.NewIncidentRepository(db)
-	notificationRepo := repositories.NewNotificationRepository(db	)
+	notificationRepo := repositories.NewNotificationRepository(db)
+	reportRepo := repositories.NewReportRepository(db)
 
 	// 4. Services (business logic)
 	authService := services.NewAuthService(
@@ -50,15 +52,21 @@ func main() {
 	serviceManager := services.NewServiceManager(serviceRepo, healthRepo, incidentRepo, cfg.AllowPrivateTargets)
 	dashboardService := services.NewDashboardService(serviceRepo, healthRepo, incidentRepo, notificationRepo)
 	settingsService := services.NewSettingsService(settingsRepo)
+	mailer := notifications.NewMailer(
+		cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPUsername, cfg.SMTPPassword, cfg.SMTPFrom,
+	)
+	reportScheduler := notifications.NewReportScheduler(reportRepo, mailer, cfg.ReportPollMinutes, cfg.FrontendURL)
 
 	// 5. Handlers (HTTP) and routes (URLs)
-	router := routes.New(routes.Handlers{
-		Health:    handlers.NewHealthHandler(db),
-		Auth:      handlers.NewAuthHandler(authService),
-		Service:   handlers.NewServiceHandler(serviceManager),
-		Dashboard: handlers.NewDashboardHandler(dashboardService),
-		Settings:  handlers.NewSettingsHandler(settingsService),
-	}, cfg.JWTSecret, cfg.FrontendURL)
+
+router := routes.New(routes.Handlers{
+    Health:    handlers.NewHealthHandler(db),
+    Auth:      handlers.NewAuthHandler(authService),
+    Service:   handlers.NewServiceHandler(serviceManager),
+    Dashboard: handlers.NewDashboardHandler(dashboardService),
+    Settings:  handlers.NewSettingsHandler(settingsService, reportScheduler),
+}, cfg.JWTSecret, cfg.FrontendURL)
+
 
 	// 6. Start the HTTP server
 	server := &http.Server{
@@ -68,6 +76,7 @@ func main() {
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  60 * time.Second,
 	}
+
 
 	// Run the server in a goroutine so main can wait for Ctrl+C.
 	go func() {

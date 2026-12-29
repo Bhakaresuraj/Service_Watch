@@ -23,7 +23,7 @@ type NotificationDetail struct {
 	ServiceName string `json:"service_name"`
 }
 
-// NotificationEmailData has everything needed to write an alert email.
+// NotificationEmailData has everything needed to write a rich alert email.
 type NotificationEmailData struct {
 	NotificationID string
 	Type           string // DOWN or RECOVERY
@@ -34,4 +34,15 @@ type NotificationEmailData struct {
 	IncidentStart  time.Time
 	IncidentEnd    *time.Time
 	Description    *string
+
+	// Latest health check info (optional)
+	LastStatusCode *int
+	LastResponseMs *int64
+	LastError      *string
+
+	// Latest ML prediction snapshot (optional)
+	MLRiskLevel          *string
+	MLFailureProbability *float64
+	MLAnomalyCount       *int
+	MLLatencyTrend       *string
 }
