@@ -7,21 +7,19 @@ import (
 	"github.com/Bhakaresuraj/Service_Watch/Server/internal/middleware"
 )
 
-// Handlers groups every handler so New() has a short signature.
 type Handlers struct {
 	Health    *handlers.HealthHandler
 	Auth      *handlers.AuthHandler
 	Service   *handlers.ServiceHandler
 	Dashboard *handlers.DashboardHandler
 	Settings  *handlers.SettingsHandler
-	ML *handlers.MLHandler
+	ML        *handlers.MLHandler
 }
 
-// New builds the router: URL pattern -> handler function.
 func New(h Handlers, jwtSecret, frontendURL string) http.Handler {
 	mux := http.NewServeMux()
 
-	// ---- Public routes (no login needed) ----
+	// ---- Public routes ----
 	mux.HandleFunc("GET /health", h.Health.Health)
 	mux.HandleFunc("GET /ready", h.Health.Ready)
 	mux.HandleFunc("POST /api/auth/register", h.Auth.Register)
@@ -45,18 +43,14 @@ func New(h Handlers, jwtSecret, frontendURL string) http.Handler {
 
 	protected.HandleFunc("GET /api/settings", h.Settings.Get)
 	protected.HandleFunc("PUT /api/settings", h.Settings.Update)
-<<<<<<< HEAD
 	protected.HandleFunc("POST /api/settings/send-test-report", h.Settings.SendTestReport)
-=======
+
 	protected.HandleFunc("GET /api/ml/health", h.ML.Health)
 	protected.HandleFunc("GET /api/services/{id}/ml-insights", h.ML.Insights)
 	protected.HandleFunc("GET /api/services/{id}/ml-history", h.ML.History)
->>>>>>> feature/ml-anomaly-detection
 
-	// Anything under /api/ that is not public goes through the Auth middleware.
 	mux.Handle("/api/", middleware.Auth(jwtSecret)(protected))
 
-	// Global middleware wraps everything: Recover -> Logger -> CORS -> routes.
 	var handler http.Handler = mux
 	handler = middleware.CORS(frontendURL)(handler)
 	handler = middleware.Logger(handler)

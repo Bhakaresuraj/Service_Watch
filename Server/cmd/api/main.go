@@ -43,11 +43,8 @@ func main() {
 	healthRepo := repositories.NewHealthCheckRepository(db)
 	incidentRepo := repositories.NewIncidentRepository(db)
 	notificationRepo := repositories.NewNotificationRepository(db)
-<<<<<<< HEAD
 	reportRepo := repositories.NewReportRepository(db)
-=======
 	mlRepo := repositories.NewMLPredictionRepository(db)
->>>>>>> feature/ml-anomaly-detection
 
 	// 4. Services (business logic)
 	authService := services.NewAuthService(
