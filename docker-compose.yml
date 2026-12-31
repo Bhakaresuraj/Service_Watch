@@ -1,0 +1,130 @@
+services:
+  # 1. PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-servicewatch_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-servicewatch}
+    ports:
+      # Exposes DB to your laptop on port 5433 so it doesn't clash with local PostgreSQL 19 on 5432!
+      - "5433:5432"
+    volumes:
+      # Named volume: data survives `docker compose down`
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-servicewatch}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # 2. One-shot SQL migration runner (applies 00001..00008 and exits!)
+  migrate:
+    build:
+      context: ./Server
+      dockerfile: Dockerfile
+    command: ["./migrate"]
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-servicewatch_dev}@postgres:5432/${POSTGRES_DB:-servicewatch}?sslmode=disable
+      JWT_SECRET: ${JWT_SECRET:-change-this-docker-jwt-secret-12345}
+      MIGRATIONS_DIR: /app/migrations
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  # 3. Python ML Microservice (FastAPI + scikit-learn)
+  ml-service:
+    build:
+      context: ./ml-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # 4. Go REST API
+  api:
+    build:
+      context: ./Server
+      dockerfile: Dockerfile
+    command: ["./api"]
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+      DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-servicewatch_dev}@postgres:5432/${POSTGRES_DB:-servicewatch}?sslmode=disable
+      FRONTEND_URL: http://localhost:5173
+      JWT_SECRET: ${JWT_SECRET:-change-this-docker-jwt-secret-12345}
+      JWT_EXPIRY_HOURS: "24"
+      ALLOW_PRIVATE_TARGETS: ${ALLOW_PRIVATE_TARGETS:-false}
+      ML_ENABLED: "true"
+      ML_SERVICE_URL: http://ml-service:8000
+      REPORT_POLL_MINUTES: ${REPORT_POLL_MINUTES:-15}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-ServiceWatch <no-reply@servicewatch.local>}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      ml-service:
+        condition: service_healthy
+
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+
+  # 5. Go Background Worker (Monitoring + Email Alerts + Report Scheduler)
+  worker:
+    build:
+      context: ./Server
+      dockerfile: Dockerfile
+    command: ["./worker"]
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-servicewatch_dev}@postgres:5432/${POSTGRES_DB:-servicewatch}?sslmode=disable
+      FRONTEND_URL: http://localhost:5173
+      JWT_SECRET: ${JWT_SECRET:-change-this-docker-jwt-secret-12345}
+      ALLOW_PRIVATE_TARGETS: ${ALLOW_PRIVATE_TARGETS:-false}
+      CHECK_WORKERS: "10"
+      SCHEDULER_SECONDS: "5"
+      RETENTION_DAYS: "30"
+      NOTIFY_POLL_SECONDS: "10"
+      REPORT_POLL_MINUTES: ${REPORT_POLL_MINUTES:-15}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-ServiceWatch <no-reply@servicewatch.local>}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+
+  # 6. React Frontend served by Nginx (proxies /api -> api:8080)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
