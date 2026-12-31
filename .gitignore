@@ -83,3 +83,6 @@ ml-service/.venv/
 ml-service/__pycache__/
 *.pyc
 
+.env.docker
+.env.docker
+
